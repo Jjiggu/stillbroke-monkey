@@ -1,7 +1,7 @@
 name: post
 on:
   schedule:
-    - cron: "0 1 * * *" # UTC 01시 = 미국 동부 저녁 8시, 한국 오전 10시
+    - cron: "7 14 * * *" # UTC 14:07 = 미국 동부 09:07 (서머타임 중엔 10:07), 한국 23:07. 정각 혼잡 회피
   workflow_dispatch:
 permissions:
   contents: write
