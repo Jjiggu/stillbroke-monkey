@@ -1,0 +1,66 @@
+"""queue/ 에서 가장 오래된 1개를 인스타에 게시하고 posted/ 로 옮긴다.
+
+필요 env: IG_USER_ID, IG_TOKEN, GITHUB_REPOSITORY (owner/repo, Actions가 자동 설정)
+  python3 post.py --dry-run   # 다음 게시물과 이미지 URL만 출력
+
+1회 설정 (2026-11 기준 Meta 화면):
+  1. 인스타 계정 → 프로페셔널(크리에이터) 전환
+  2. developers.facebook.com → 앱 → 이용 사례 → Instagram API → "API setup with Unified login"
+     → 비즈니스 포트폴리오 연결 → "2. 액세스 토큰 생성" → 계정 추가
+     → 시스템 사용자 토큰(만료 없음, instagram_content_publish) + 인스타 계정 ID
+  3. GitHub repo Settings → Secrets → IG_USER_ID, IG_TOKEN
+"""
+import json, os, sys, time, urllib.parse, urllib.request
+from datetime import date
+from pathlib import Path
+
+API = "https://graph.facebook.com"  # 통합 로그인 = 시스템 사용자 토큰 → facebook 호스트
+
+
+def call(method, path, **params):
+    params["access_token"] = os.environ["IG_TOKEN"]
+    data = urllib.parse.urlencode(params).encode()
+    url = f"{API}/{path}"
+    req = urllib.request.Request(url, data=data) if method == "POST" else urllib.request.Request(f"{url}?{data.decode()}")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"{method} {path} 실패: {e.code} {e.read().decode()}")
+
+
+def main():
+    queue = sorted(Path("queue").glob("*.jpg"))
+    if not queue:
+        print("queue 비어 있음")
+        return
+    img = queue[0]
+    caption = img.with_suffix(".txt").read_text().strip()
+    repo = os.environ.get("GITHUB_REPOSITORY", "OWNER/REPO")
+    branch = os.environ.get("GITHUB_REF_NAME", "main")
+    image_url = f"https://raw.githubusercontent.com/{repo}/{branch}/queue/{img.name}"
+    print(f"{img.name}\n{image_url}\n{caption}")
+    if "--dry-run" in sys.argv:
+        return
+
+    uid = os.environ["IG_USER_ID"]
+    container = call("POST", f"{uid}/media", image_url=image_url, caption=caption)["id"]
+    for _ in range(20):
+        status = call("GET", container, fields="status_code")["status_code"]
+        if status == "FINISHED":
+            break
+        if status == "ERROR":
+            sys.exit(f"컨테이너 처리 실패: {container}")
+        time.sleep(3)
+    media = call("POST", f"{uid}/media_publish", creation_id=container)["id"]
+    print(f"게시 완료: {media}")
+
+    Path("posted").mkdir(exist_ok=True)
+    for f in (img, img.with_suffix(".txt")):
+        f.rename(Path("posted") / f.name)
+    with open("posted.log", "a") as log:
+        log.write(f"{date.today()}\t{img.stem}\t{caption}\n")
+
+
+if __name__ == "__main__":
+    main()
