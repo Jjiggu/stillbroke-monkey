@@ -18,4 +18,4 @@ done
 git add queue
 git diff --cached --quiet && exit 0
 git commit -qm "queue: $(ls queue/*.jpg | wc -l | tr -d ' ') posts"
-{ git pull -q --rebase && git push -q; } 2>/dev/null || echo "push 안 됨 (remote 설정 필요)"
+{ git pull -q --rebase --autostash && git push -q; } 2>/dev/null || echo "push 안 됨 (remote 설정 필요)"
