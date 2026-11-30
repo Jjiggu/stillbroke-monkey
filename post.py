@@ -11,7 +11,7 @@
   3. GitHub repo Settings → Secrets → IG_USER_ID, IG_TOKEN
 """
 import json, os, sys, time, urllib.parse, urllib.request
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 
 API = "https://graph.facebook.com"  # 통합 로그인 = 시스템 사용자 토큰 → facebook 호스트
@@ -33,6 +33,12 @@ def main():
     queue = sorted(Path("queue").glob("*.jpg"))
     if not queue:
         print("queue 비어 있음")
+        return
+    # 예약 실행이 늦게 돌거나 수동 실행과 겹쳐도 하루 1개만 (수동 실행은 --force로 통과)
+    log = Path("posted.log")
+    today = str(datetime.now(timezone.utc).date())  # 기록·확인 모두 UTC 기준
+    if "--force" not in sys.argv and log.exists() and any(l.startswith(today) for l in log.read_text().splitlines()):
+        print(f"{today} 이미 게시함, 건너뜀")
         return
     img = queue[0]
     caption = img.with_suffix(".txt").read_text().strip()
@@ -59,7 +65,7 @@ def main():
     for f in (img, img.with_suffix(".txt")):
         f.rename(Path("posted") / f.name)
     with open("posted.log", "a") as log:
-        log.write(f"{date.today()}\t{img.stem}\t{caption}\n")
+        log.write(f"{today}\t{img.stem}\t{caption}\n")
 
 
 if __name__ == "__main__":
