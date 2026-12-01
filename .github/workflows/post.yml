@@ -3,6 +3,15 @@ on:
   schedule:
     - cron: "7 14 * * *" # UTC 14:07 = 미국 동부 09:07 (서머타임 중엔 10:07), 한국 23:07. 정각 혼잡 회피
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: "게시 없이 Meta 계정 접근 및 게시 한도만 점검"
+        type: boolean
+        default: true
+      force:
+        description: "오늘 이미 게시했어도 추가 게시 (check_only=false일 때만)"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency: post
@@ -11,8 +20,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: python3 post.py ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+      - run: |
+          if [ "$CHECK_ONLY" = "true" ]; then
+            python3 post.py --check
+          elif [ "$FORCE" = "true" ]; then
+            python3 post.py --force
+          else
+            python3 post.py
+          fi
         env:
+          CHECK_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.check_only }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
       - run: |

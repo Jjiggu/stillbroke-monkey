@@ -2,6 +2,7 @@
 
 필요 env: IG_USER_ID, IG_TOKEN, GITHUB_REPOSITORY (owner/repo, Actions가 자동 설정)
   python3 post.py --dry-run   # 다음 게시물과 이미지 URL만 출력
+  python3 post.py --check     # 게시 없이 계정 접근 및 게시 한도 확인
 
 1회 설정 (2026-11 기준 Meta 화면):
   1. 인스타 계정 → 프로페셔널(크리에이터) 전환
@@ -26,10 +27,25 @@ def call(method, path, **params):
         with urllib.request.urlopen(req, timeout=60) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        sys.exit(f"{method} {path} 실패: {e.code} {e.read().decode()}")
+        body = e.read().decode()
+        try:
+            error = json.loads(body).get("error", {})
+        except (ValueError, AttributeError):
+            error = {}
+        if error.get("error_subcode") == 5258005:
+            print("Meta가 API 접근을 차단했습니다 (200/5258005). 앱·연결된 비즈니스·인스타 계정의 제한 및 필수 조치를 확인하세요. 자동 재시도하지 않습니다.", file=sys.stderr)
+        sys.exit(f"{method} {path} 실패: {e.code} {body}")
 
 
 def main():
+    if "--check" in sys.argv:
+        uid = os.environ["IG_USER_ID"]
+        account = call("GET", uid, fields="id,username")
+        limit = call("GET", f"{uid}/content_publishing_limit", fields="quota_usage,config")
+        print(f"계정 조회 성공: {account.get('username', uid)}")
+        print(f"게시 한도: {json.dumps(limit, ensure_ascii=False)}")
+        print("읽기 전용 점검 완료. 실제 게시 권한 및 API 차단 해제까지 보장하지는 않습니다.")
+        return
     queue = sorted(Path("queue").glob("*.jpg"))
     if not queue:
         print("queue 비어 있음")
