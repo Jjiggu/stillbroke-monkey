@@ -4,6 +4,10 @@ on:
     - cron: "7 14 * * *" # UTC 14:07 = 미국 동부 09:07 (서머타임 중엔 10:07), 한국 23:07. 정각 혼잡 회피
   workflow_dispatch:
     inputs:
+      filename:
+        description: "게시할 queue 이미지 파일명 (비우면 가장 오래된 이미지)"
+        type: string
+        default: ""
       check_only:
         description: "게시 없이 Meta 계정 접근 및 게시 한도만 점검"
         type: boolean
@@ -29,6 +33,7 @@ jobs:
             python3 post.py
           fi
         env:
+          IG_POST_FILENAME: ${{ inputs.filename }}
           CHECK_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.check_only }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}

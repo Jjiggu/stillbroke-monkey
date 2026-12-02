@@ -8,6 +8,14 @@ import post
 
 
 class PostTests(unittest.TestCase):
+    def test_selected_file_must_be_in_queue(self):
+        with patch.dict(post.os.environ, {"IG_POST_FILENAME": "../outside.jpg"}), \
+             patch.object(post.sys, "argv", ["post.py", "--force"]), \
+             patch.object(post, "call") as api, \
+             self.assertRaisesRegex(SystemExit, "queue"):
+            post.main()
+        api.assert_not_called()
+
     def test_check_only_reads_account_and_limit_even_with_force(self):
         with patch.dict(post.os.environ, {"IG_USER_ID": "account"}), \
              patch.object(post.sys, "argv", ["post.py", "--check", "--force"]), \

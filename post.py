@@ -47,6 +47,11 @@ def main():
         print("읽기 전용 점검 완료. 실제 게시 권한 및 API 차단 해제까지 보장하지는 않습니다.")
         return
     queue = sorted(Path("queue").glob("*.jpg"))
+    selected = os.environ.get("IG_POST_FILENAME", "")
+    if selected:
+        queue = [img for img in queue if img.name == selected]
+        if not queue:
+            sys.exit("지정한 이미지가 queue에 없습니다.")
     if not queue:
         print("queue 비어 있음")
         return
