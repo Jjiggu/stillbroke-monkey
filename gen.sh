@@ -18,6 +18,8 @@ for _ in $(seq "$N"); do
   rm -f "$marker"
   if [ -n "$png" ]; then
     mv "$png" "review/$id.png"
+    cap=$(grep -m1 . "review/$id.txt" || true)   # codex가 캡션 뒤에 잡담을 붙일 때가 있어 첫 줄만
+    printf '%s\n' "$cap" > "review/$id.txt"
     echo "$id: $(cat "review/$id.txt")"
   else
     echo "$id: 이미지 생성 실패, 건너뜀" >&2
